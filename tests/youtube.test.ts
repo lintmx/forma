@@ -243,7 +243,7 @@ it('renders every video and live phase as real PNG at the fixed logical width', 
   }
 });
 
-it('limits channel names to one line and titles to two lines, including emoji', async () => {
+it('limits channel names to one line and titles to three lines, including emoji', async () => {
   for (const line of ['中文 日本語 English', '中文 🎬 👩🏽‍💻 🇨🇳 🫪']) {
     const heights = [];
     for (const lines of [1, 2, 3, 8]) {
@@ -251,7 +251,7 @@ it('limits channel names to one line and titles to two lines, including emoji', 
       const png = await renderer.render({ template: 'youtube', data, format: 'png' });
       expect(png.warnings).toEqual([]);
       heights.push(png.layoutHeight);
-      if (lines === 3) {
+      if (lines === 8) {
         expect(png.height).toBe(png.layoutHeight * 2);
         const longChannel = await renderer.render({
           template: 'youtube',
@@ -264,8 +264,8 @@ it('limits channel names to one line and titles to two lines, including emoji', 
       }
     }
     expect(heights[1]).toBeGreaterThan(heights[0]!);
-    expect(heights[2]).toBe(heights[1]);
-    expect(heights[3]).toBe(heights[1]);
+    expect(heights[2]).toBeGreaterThan(heights[1]!);
+    expect(heights[3]).toBe(heights[2]);
   }
 });
 

@@ -239,7 +239,7 @@ export const youtube: Template<YoutubeData> = {
             </div>
           )}
         </div>
-        <Text style={{ ...typography.heading, fontSize: 24, lineClamp: 2, overflow: 'hidden' }}>{snippet.title}</Text>
+        <Text style={{ ...typography.heading, fontSize: 24, lineClamp: 3, overflow: 'hidden' }}>{snippet.title}</Text>
         {(timeline.length > 0 || state === 'upcoming') && (
           <div style={{ ...column, gap: 12, borderTop: border, paddingTop: 16 }}>
             {state === 'upcoming' && !live?.scheduledStartTime && <Text style={{ color: muted }}>开播时间待定</Text>}

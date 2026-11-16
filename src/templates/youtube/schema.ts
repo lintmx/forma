@@ -20,7 +20,7 @@ export const youtubeSchema = z
       .describe('YouTube 视频 ID，用于生成底部来源链接'),
     snippet: z
       .object({
-        title: z.string().trim().min(1).max(1000).describe('视频或直播标题，最多两行，超出显示省略号'),
+        title: z.string().trim().min(1).max(1000).describe('视频或直播标题，最多三行，超出显示省略号'),
         channelTitle: z.string().trim().min(1).max(160).optional().describe('频道名称，最多一行，超出显示省略号'),
         description: z.string().max(8000).optional().describe('简介，保留换行并高亮链接，超过十行折叠'),
         publishedAt: timestamp.optional().describe('发布时间；仅普通视频展示，不作为直播开播时间'),
