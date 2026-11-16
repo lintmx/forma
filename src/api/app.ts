@@ -138,7 +138,7 @@ export function createApp(
         });
         return new Response(new Uint8Array(result.body), {
           headers: {
-            'Content-Type': 'image/png',
+            'Content-Type': 'image/' + result.format,
             'Content-Length': String(result.body.byteLength),
             'Cache-Control': 'no-store',
             'X-Content-Type-Options': 'nosniff',

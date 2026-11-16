@@ -42,6 +42,6 @@ export interface RenderResult {
   layoutWidth: number;
   layoutHeight: number;
   scale: number;
-  format: 'png';
+  format: RenderRequest['format'];
   warnings: string[];
 }

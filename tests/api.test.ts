@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { Renderer as TakumiRenderer } from '@takumi-rs/core';
 import { build } from 'esbuild';
 import { toNodeHandler } from 'h3/node';
+import { imageSize } from 'image-size';
 import { PNG } from 'pngjs';
 import { createElement } from 'react';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -214,6 +215,41 @@ describe('HTTP end-to-end', () => {
       expect(error.error.code).toBe('VALIDATION_ERROR');
       expect(error.error.details[0].path).toEqual(['format']);
     }
+  });
+  it.each(['png', 'jpeg', 'webp'] as const)('renders and decodes %s through HTTP and workers', async format => {
+    const response = await post({
+      template: 'article',
+      data: {
+        title: '多语言 Hello 日本語 👋',
+        content: '长文本与图片输出。'.repeat(30) + '\n\n![缺图](asset:missing)',
+      },
+      format,
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toBe('image/' + format);
+    expect(response.headers.get('X-Render-Warnings')).toContain('IMAGE_UNAVAILABLE');
+    const body = Buffer.from(await response.arrayBuffer());
+    const size = imageSize(body);
+    expect(size.type).toBe(format === 'jpeg' ? 'jpg' : format);
+    expect(size.width).toBe(Number(response.headers.get('X-Layout-Width')) * 2);
+    expect(size.height).toBe(Number(response.headers.get('X-Layout-Height')) * 2);
+    const engine = new TakumiRenderer();
+    const decoded = PNG.sync.read(
+      await engine.render(
+        { type: 'image', src: 'output', style: { width: size.width, height: size.height } },
+        { width: size.width, height: size.height, format: 'png', images: [{ src: 'output', data: body }] },
+      ),
+    );
+    expect(decoded.data.some(byte => byte > 0 && byte < 200)).toBe(true);
+    await mkdir('artifacts/formats', { recursive: true });
+    await writeFile('artifacts/formats/article.' + format, body);
+    await writeFile('artifacts/formats/' + format + '-decoded.png', PNG.sync.write(decoded));
+  });
+  it('defaults to PNG when format is omitted', async () => {
+    const response = await post({ template: 'example', data: { text: 'Default format' } });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toBe('image/png');
+    expect(imageSize(Buffer.from(await response.arrayBuffer())).type).toBe('png');
   });
   it('always returns 2x PNG without a scale parameter', async () => {
     const response = await post({ template: 'test-auto-height', data: { title: 'Fixed output' }, format: 'png' });
@@ -433,7 +469,7 @@ describe('HTTP end-to-end', () => {
       [{ template: 'test-content', data: {} }, 'VALIDATION_ERROR', 400],
       [{ template: 'test-content', data: { title: 'Hi', html: '<script/>' } }, 'VALIDATION_ERROR', 400],
       [{ template: 'unknown', data: {} }, 'TEMPLATE_NOT_FOUND', 404],
-      [{ template: 'test-content', data: { title: 'Hi' }, format: 'jpeg' }, 'VALIDATION_ERROR', 400],
+      [{ template: 'test-content', data: { title: 'Hi' }, format: 'avif' }, 'VALIDATION_ERROR', 400],
     ] as const) {
       const response = await post(body);
       expect(response.status).toBe(status);

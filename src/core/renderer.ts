@@ -76,7 +76,7 @@ export class Renderer {
     await this.ready;
     const options = renderRequestSchema.safeParse(request);
     if (!options.success) throw new FormaError('VALIDATION_ERROR', 'Invalid render options', 400, options.error.issues);
-    const { watermark, assetUrlPrefix } = options.data;
+    const { watermark, assetUrlPrefix, format } = options.data;
     const template = this.registry.get(request.template);
     const data = this.registry.validate(request.template, request.data);
     const warnings = new Set<string>();
@@ -132,7 +132,7 @@ export class Renderer {
       fonts: unicodeRange.length ? [diagnostic] : [],
       fontFamilies: [...new Set(this.fonts.fonts.map(font => font.name)), diagnosticFamily],
       devicePixelRatio: 2,
-      format: 'png' as const,
+      format,
     };
     try {
       await fitTables(node, this.engine, renderOptions);
@@ -142,7 +142,7 @@ export class Renderer {
       if (body.byteLength > this.config.maxOutputBytes)
         throw new FormaError('OUTPUT_LIMIT', 'Image exceeds output byte limit');
       const actual = imageSize(body);
-      if (actual.width !== width || actual.height !== height) throw new Error('Unexpected PNG dimensions');
+      if (actual.width !== width || actual.height !== height) throw new Error('Unexpected image dimensions');
       return {
         body,
         width,
@@ -150,7 +150,7 @@ export class Renderer {
         layoutWidth: width / 2,
         layoutHeight: height / 2,
         scale: 2,
-        format: 'png',
+        format,
         warnings: [...warnings],
       };
     } finally {
