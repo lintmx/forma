@@ -38,8 +38,10 @@ Compose 的 `.env` 用于变量替换，仅 [compose.yaml](../compose.yaml) 中�
 
 ## GHCR 自动构建
 
-[GitHub Actions workflow](../.github/workflows/docker-publish.yml) 在推送 `master` 时使用根目录 `Dockerfile`
-构建 `linux/amd64` 镜像，当前仓库发布到 `ghcr.io/lintmx/forma:latest`。
+推送到 `master` 后，[GitHub Actions 工作流](../.github/workflows/docker-publish.yml) 使用同一份 Dockerfile，
+在对应架构的 Linux runner 上并行构建 `linux/amd64` 和 `linux/arm64` 镜像，并按 digest 推送到 GHCR。
+两个架构均构建成功后，工作流将这两个 digest 合并发布为 `ghcr.io/lintmx/forma:latest`，并核对镜像清单中的平台。
+Docker 拉取时自动选择与主机架构匹配的镜像。
 
 发布使用 GitHub 自动提供的 `GITHUB_TOKEN`，无需额外配置登录 Secret。
 镜像的公开或私有可见性由 GHCR 包设置控制。
