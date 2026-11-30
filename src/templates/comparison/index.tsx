@@ -208,7 +208,7 @@ export const comparison: Template<ComparisonData> = {
   name: '数据对比',
   description: '指标增减、文本前后对照、逐行与词级差异、图片及实体列表变更。',
   schema: comparisonSchema,
-  sizing: { mode: 'auto-height', width: 600 },
+  sizing: { mode: 'auto-height', width: 600, clipOverflow: true },
   mock: comparisonMock,
   presets: comparisonPresets,
   assets: async (data, images) => {
@@ -226,7 +226,7 @@ export const comparison: Template<ComparisonData> = {
     return Object.fromEntries(entries);
   },
   render: (data, context) => (
-    <div style={{ ...column, ...typography.compact }}>
+    <div style={{ ...column, ...typography.compact, flexShrink: 0 }}>
       <div
         style={{
           display: 'flex',

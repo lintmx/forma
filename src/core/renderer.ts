@@ -109,6 +109,10 @@ export class Renderer {
         fontFamily: context.fontFamily,
         monospaceFontFamily: context.monospaceFontFamily,
         watermark,
+        maxHeight:
+          template.sizing.mode === 'auto-height' && template.sizing.clipOverflow
+            ? Math.floor(Math.min(this.config.maxHeight, this.config.maxPixels / (template.sizing.width * 2)) / 2)
+            : undefined,
         autoWidth: template.sizing.mode === 'auto-width' || template.sizing.mode === 'content',
       }),
     );

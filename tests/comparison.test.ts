@@ -67,6 +67,54 @@ it('renders every module to real PNG and keeps images in their panes', async () 
   await mkdir('artifacts/comparison', { recursive: true });
   await writeFile('artifacts/comparison/preview.png', result.body);
 });
+it('retains displayable prefixes of texts, modules and lists without splitting surrogate pairs', () => {
+  const prefix = '文'.repeat(7999);
+  const entities = Array.from({ length: 51 }, (_, i) => ({ name: String(i), action: '新增关注' }));
+  const metrics = entities.map((_, i) => ({ before: i, after: i + 1 }));
+  const diff = { type: 'diff', before: prefix + '😀', after: prefix.slice(1) + '😀尾' };
+  const data = comparisonSchema.parse({
+    title: '更新',
+    modules: [{ type: 'entity', items: entities }, { type: 'metric', items: metrics }, ...Array(29).fill(diff)],
+  });
+  expect(data.modules).toHaveLength(30);
+  expect(data.modules[0]).toEqual({ type: 'entity', items: entities.slice(0, 50) });
+  expect(data.modules[1]).toEqual({ type: 'metric', items: metrics.slice(0, 50) });
+  expect(data.modules[2]).toEqual({ type: 'diff', before: prefix, after: prefix.slice(1) + '😀' });
+});
+it.each([{ MAX_HEIGHT: '640' }, { MAX_PIXELS: '769199' }])(
+  'clips long comparisons to a single PNG within %o',
+  async limits => {
+    const config = loadConfig(limits);
+    const limited = new Renderer(config, await loadFonts(config.fontConfig), createTemplateRegistry());
+    const request = {
+      template: 'comparison',
+      format: 'png' as const,
+      watermark: 'Forma',
+      data: {
+        title: '关注变更',
+        modules: [
+          { type: 'entity', items: Array.from({ length: 75 }, (_, i) => ({ name: '用户' + i, action: '新增关注' })) },
+          { type: 'diff', before: '旧简介', after: '新简介\n'.repeat(2200) },
+        ],
+      },
+    };
+    const clipped = PNG.sync.read(Buffer.from((await limited.render(request)).body));
+    expect([clipped.width, clipped.height]).toEqual([1200, 640]);
+    const reference = PNG.sync.read(
+      Buffer.from(
+        (
+          await renderer.render({
+            ...request,
+            data: { ...request.data, modules: [request.data.modules[0]!] },
+          })
+        ).body,
+      ),
+    );
+    expect(
+      clipped.data.subarray(0, 480 * clipped.width * 4).equals(reference.data.subarray(0, 480 * reference.width * 4)),
+    ).toBe(true);
+  },
+);
 it('renders empty modules, long multilingual text and failed image fallback', async () => {
   vi.spyOn(ImageStore.prototype, 'get').mockRejectedValue(new Error('Image unavailable'));
   const result = await renderer.render({

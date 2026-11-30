@@ -5,7 +5,7 @@ import type { RenderRequest } from './request.js';
 
 export type SizeStrategy =
   | { mode: 'fixed'; width: number; height: number }
-  | { mode: 'auto-height'; width: number }
+  | { mode: 'auto-height'; width: number; clipOverflow?: boolean }
   | { mode: 'auto-width'; height: number }
   | { mode: 'content'; minWidth: number; maxWidth: number };
 

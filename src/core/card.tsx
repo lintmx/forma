@@ -13,8 +13,15 @@ export function CardFrame({
   fontFamily,
   monospaceFontFamily,
   watermark,
+  maxHeight,
   autoWidth = false,
-}: CardOptions & { children: ReactNode; fontFamily: string; monospaceFontFamily: string; autoWidth?: boolean }) {
+}: CardOptions & {
+  children: ReactNode;
+  fontFamily: string;
+  monospaceFontFamily: string;
+  autoWidth?: boolean;
+  maxHeight?: number;
+}) {
   const width = autoWidth ? undefined : '100%';
   return (
     <div
@@ -23,6 +30,7 @@ export function CardFrame({
         flexDirection: 'column',
         boxSizing: 'border-box',
         width,
+        ...(maxHeight !== undefined && { maxHeight, overflow: 'hidden' }),
         padding: watermark ? `${outerPadding}px ${outerPadding}px 8px` : outerPadding,
         backgroundColor: 'rgb(245, 245, 245)',
         fontFamily,
@@ -39,6 +47,7 @@ export function CardFrame({
           flexDirection: 'column',
           width,
           padding: innerPadding,
+          ...(maxHeight !== undefined && { minHeight: 0, overflow: 'hidden' }),
           backgroundColor: '#fff',
           border: `${borderWidth}px solid ${colors.border}`,
           borderRadius: 12,
@@ -52,6 +61,7 @@ export function CardFrame({
             display: 'block',
             width,
             marginTop: 8,
+            ...(maxHeight !== undefined && { flexShrink: 0 }),
             color: '#b7bac0',
             fontFamily: monospaceFontFamily,
             ...typography.meta,
