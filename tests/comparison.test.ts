@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { PNG } from 'pngjs';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { loadConfig } from '../src/config.js';
 import { loadFonts } from '../src/core/fonts.js';
@@ -29,6 +30,60 @@ it('calculates formatted metric deltas and pairs changed lines', () => {
     { kind: 'del', text: 'b', counterpart: 'c' },
     { kind: 'add', text: 'c', counterpart: 'b' },
   ]);
+});
+it('shares overlapping context once and pairs changes only within the same run', () => {
+  expect(diffLines('开头\r\n\r\n删除\r\n保留\r\n末尾', '开头\n\n保留\n新增\n末尾')).toEqual([
+    { kind: 'same', text: '开头' },
+    { kind: 'same', text: '' },
+    { kind: 'del', text: '删除' },
+    { kind: 'same', text: '保留' },
+    { kind: 'add', text: '新增' },
+    { kind: 'same', text: '末尾' },
+  ]);
+  expect(diffLines('a\n\n', 'a\n\n')).toEqual([{ kind: 'folded', count: 2 }]);
+  expect(diffLines('', '')).toEqual([]);
+});
+it('keeps two lines beside each change and counts only the omitted lines', () => {
+  const before = 'A\nB\nC\n删除\n1\n2\n3\n4\n5\n6\nX\nY\nZ';
+  const after = 'A\nB\nC\n1\n2\n3\n4\n5\n6\n新增\nX\nY\nZ';
+  expect(diffLines(before, after)).toEqual([
+    { kind: 'folded', count: 1 },
+    { kind: 'same', text: 'B' },
+    { kind: 'same', text: 'C' },
+    { kind: 'del', text: '删除' },
+    { kind: 'same', text: '1' },
+    { kind: 'same', text: '2' },
+    { kind: 'folded', count: 2 },
+    { kind: 'same', text: '5' },
+    { kind: 'same', text: '6' },
+    { kind: 'add', text: '新增' },
+    { kind: 'same', text: 'X' },
+    { kind: 'same', text: 'Y' },
+    { kind: 'folded', count: 1 },
+  ]);
+});
+it('shortens long matching text around word changes without splitting graphemes', () => {
+  const context = '👩🏽‍💻'.repeat(48);
+  const markup = renderToStaticMarkup(
+    comparison.render(
+      {
+        title: '更新',
+        modules: [
+          {
+            type: 'diff',
+            before: context + '旧' + context + '慢' + context,
+            after: context + '新' + context + '快' + context,
+          },
+        ],
+      },
+      { assets: {}, fontFamily: 'sans-serif', monospaceFontFamily: 'monospace' },
+    ),
+  );
+  const kept = '👩🏽‍💻'.repeat(12);
+  expect(markup).toContain('>…' + kept + '</span>');
+  expect(markup).toContain('>' + kept + '…' + kept + '</span>');
+  expect(markup).toContain('>' + kept + '…</span>');
+  for (const word of ['旧', '新', '慢', '快']) expect(markup).toContain('>' + word + '</span>');
 });
 it('validates each module and rejects mismatched content and legacy render options', () => {
   expect(comparisonSchema.safeParse(comparison.mock).success).toBe(true);

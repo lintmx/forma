@@ -1,4 +1,4 @@
-import { type Change, diffLines as calculateLineDiff } from 'diff';
+import { diffLines as calculateLineDiff } from 'diff';
 
 type MetricTrend = 'up' | 'down' | 'neutral';
 
@@ -64,65 +64,48 @@ export function calculateMetricDelta(before: unknown, after: unknown): MetricDel
   return { label, trend };
 }
 
-type DiffLineKind = 'del' | 'add' | 'same';
-
 export interface DiffLine {
-  kind: DiffLineKind;
+  kind: 'del' | 'add' | 'same';
   text: string;
   counterpart?: string;
 }
 
+type DiffRow = DiffLine | { kind: 'folded'; count: number };
+
 function splitDiffChunk(value: string): string[] {
-  const lines = value.replace(/\r\n?/gu, '\n').split('\n');
+  const lines = value.split('\n');
   if (lines.at(-1) === '') {
     lines.pop();
   }
   return lines;
 }
 
-function toDiffLines(change: Change): DiffLine[] {
-  const kind: DiffLineKind = change.removed ? 'del' : change.added ? 'add' : 'same';
-  return splitDiffChunk(change.value).map(text => ({ kind, text }));
-}
-
-function pairChangedLines(lines: DiffLine[]): DiffLine[] {
-  const pairedLines = lines.map(line => ({ ...line }));
-  let index = 0;
-
-  while (index < pairedLines.length) {
-    if (pairedLines[index]!.kind === 'same') {
-      index += 1;
-      continue;
-    }
-
-    const deletedIndexes: number[] = [];
-    const addedIndexes: number[] = [];
-    while (index < pairedLines.length && pairedLines[index]!.kind !== 'same') {
-      if (pairedLines[index]!.kind === 'del') {
-        deletedIndexes.push(index);
-      } else {
-        addedIndexes.push(index);
+export function diffLines(before: string, after: string): DiffRow[] {
+  const contextLines = 2;
+  const changes = calculateLineDiff(before.replace(/\r\n?/gu, '\n'), after.replace(/\r\n?/gu, '\n'));
+  const rows: DiffRow[] = [];
+  let deleted: DiffLine[] = [];
+  for (const [index, change] of changes.entries()) {
+    if (change.removed) {
+      deleted = splitDiffChunk(change.value).map(text => ({ kind: 'del', text }));
+      rows.push(...deleted);
+    } else if (change.added) {
+      for (const [index, text] of splitDiffChunk(change.value).entries()) {
+        const counterpart = deleted[index];
+        if (counterpart) counterpart.counterpart = text;
+        rows.push({ kind: 'add', text, counterpart: counterpart?.text });
       }
-      index += 1;
-    }
-
-    const pairCount = Math.min(deletedIndexes.length, addedIndexes.length);
-    for (let pairIndex = 0; pairIndex < pairCount; pairIndex += 1) {
-      const deletedLine = pairedLines[deletedIndexes[pairIndex]!]!;
-      const addedLine = pairedLines[addedIndexes[pairIndex]!]!;
-      deletedLine.counterpart = addedLine.text;
-      addedLine.counterpart = deletedLine.text;
+    } else {
+      const lines = splitDiffChunk(change.value);
+      const foldStart = index > 0 ? Math.min(contextLines, lines.length) : 0;
+      const foldEnd = index < changes.length - 1 ? Math.max(foldStart, lines.length - contextLines) : lines.length;
+      for (const text of lines.slice(0, foldStart)) rows.push({ kind: 'same', text });
+      if (foldEnd > foldStart) rows.push({ kind: 'folded', count: foldEnd - foldStart });
+      for (const text of lines.slice(foldEnd)) rows.push({ kind: 'same', text });
+      deleted = [];
     }
   }
-
-  return pairedLines;
-}
-
-export function diffLines(before: string, after: string): DiffLine[] {
-  const changes = calculateLineDiff(before.replace(/\r\n?/gu, '\n'), after.replace(/\r\n?/gu, '\n'), {
-    oneChangePerToken: true,
-  });
-  return pairChangedLines(changes.flatMap(toDiffLines));
+  return rows;
 }
 
 export function displayValue(value: unknown): string {

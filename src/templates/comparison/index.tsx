@@ -20,19 +20,29 @@ const tones = {
   red: { color: '#be123c', backgroundColor: '#fff1f2' },
   gray: { color: colors.muted, backgroundColor: '#f6f8fa' },
 };
+const diffTones = { del: tones.red, add: tones.green, same: { color: colors.muted } };
 function Text({ children, style }: { children: ReactNode; style?: CSSProperties }) {
   return <div style={{ display: 'block', minWidth: 0, ...textStyle, ...style }}>{children}</div>;
 }
 function Empty({ children = '暂无可展示数据' }: { children?: ReactNode }) {
   return <Text style={{ padding: 18, textAlign: 'center', color: colors.muted }}>{children}</Text>;
 }
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+function foldWordContext(value: string, hasChangeBefore: boolean, hasChangeAfter: boolean) {
+  if (value.length <= 40 || (!hasChangeBefore && !hasChangeAfter)) return value;
+  const characters = Array.from(graphemes.segment(value), part => part.segment);
+  if (characters.length <= 40) return value;
+  const start = hasChangeBefore ? characters.slice(0, 12).join('') : '';
+  const end = hasChangeAfter ? characters.slice(-12).join('') : '';
+  return start + '…' + end;
+}
 function DiffText({ line }: { line: DiffLine }) {
-  if (line.counterpart === undefined) return <span>{line.text || ' '}</span>;
+  if (line.counterpart === undefined) return <span>{line.text || '\u00a0'}</span>;
   const before = line.kind === 'del' ? line.text : line.counterpart;
   const after = line.kind === 'add' ? line.text : line.counterpart;
   return (
     <span>
-      {diffWords(before, after).map((change, index) => {
+      {diffWords(before, after).map((change, index, changes) => {
         if (line.kind === 'del' ? change.added : change.removed) return null;
         return (
           <span
@@ -41,7 +51,9 @@ function DiffText({ line }: { line: DiffLine }) {
               change.added || change.removed ? { backgroundColor: line.kind === 'del' ? '#fecdd3' : '#bbf7d0' } : {}
             }
           >
-            {change.value}
+            {change.added || change.removed
+              ? change.value
+              : foldWordContext(change.value, index > 0, index < changes.length - 1)}
           </span>
         );
       })}
@@ -112,23 +124,29 @@ function ModuleBody({ module, index, context }: { module: ComparisonModule; inde
       return (
         <div style={{ ...column, ...typography.compact }}>
           {lines.length ? (
-            lines.map((line, i) => (
-              <div
-                key={i}
-                style={{
-                  display: 'flex',
-                  padding: '6px 12px',
-                  ...tones[line.kind === 'del' ? 'red' : line.kind === 'add' ? 'green' : 'gray'],
-                }}
-              >
-                <span style={{ width: 20, flexShrink: 0, fontFamily: mono }}>
-                  {line.kind === 'del' ? '−' : line.kind === 'add' ? '+' : ' '}
-                </span>
-                <Text style={{ flex: 1 }}>
-                  <DiffText line={line} />
+            lines.map((line, i) =>
+              line.kind === 'folded' ? (
+                <Text key={i} style={{ ...typography.meta, ...tones.gray, padding: '4px 12px', textAlign: 'center' }}>
+                  {'已折叠 ' + line.count + ' 行未变内容'}
                 </Text>
-              </div>
-            ))
+              ) : (
+                <div
+                  key={i}
+                  style={{
+                    display: 'flex',
+                    padding: '6px 12px',
+                    ...diffTones[line.kind],
+                  }}
+                >
+                  <span style={{ width: 20, flexShrink: 0, fontFamily: mono }}>
+                    {line.kind === 'del' ? '−' : line.kind === 'add' ? '+' : ''}
+                  </span>
+                  <Text style={{ flex: 1 }}>
+                    <DiffText line={line} />
+                  </Text>
+                </div>
+              ),
+            )
           ) : (
             <Empty>前后均无内容</Empty>
           )}
