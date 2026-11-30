@@ -135,41 +135,42 @@ function ModuleBody({ module, index, context }: { module: ComparisonModule; inde
         </div>
       );
     }
-    case 'image':
+    case 'image': {
+      const sides = (['before', 'after'] as const).map(side => {
+        const source = context.assets[index + '-' + side];
+        return { side, source, ratio: source ? source.width / source.height : 1 };
+      });
+      const minRatio = Math.min(...sides.map(image => image.ratio));
+      const stacked =
+        sides.some(image => image.source) && sides.some(image => !image.source || image.ratio > 2 * minRatio);
       return (
-        <div style={{ display: 'flex', padding: 12, gap: 12 }}>
-          {(['before', 'after'] as const).map(side => {
-            const source = context.assets[index + '-' + side];
-            return (
-              <div key={side} style={{ ...column, width: '50%', gap: 6 }}>
-                <Text style={{ ...typography.meta, color: side === 'after' ? '#2563eb' : colors.muted }}>
-                  {module[side].label?.trim() || (side === 'after' ? '更新后' : '更新前')}
-                </Text>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    height: 160,
-                    width: '100%',
-                    border: side === 'after' ? '0.5px solid #2563eb' : border,
-                    borderRadius: 8,
-                    overflow: 'hidden',
-                    backgroundColor: '#f6f8fa',
-                    color: colors.muted,
-                  }}
-                >
-                  {source ? (
-                    <img src={source.src} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  ) : (
-                    <span>{module[side].url ? '图片加载失败' : '暂无图片'}</span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: stacked ? 'column' : 'row',
+            alignItems: 'flex-end',
+            padding: 12,
+            gap: 12,
+          }}
+        >
+          {sides.map(({ side, source, ratio }) => (
+            <div
+              key={side}
+              style={{ ...column, ...(!stacked && { flexBasis: 0, flexGrow: ratio / minRatio }), gap: 6 }}
+            >
+              <Text style={{ ...typography.meta, color: side === 'after' ? '#2563eb' : colors.muted }}>
+                {module[side].label?.trim() || (side === 'after' ? '更新后' : '更新前')}
+              </Text>
+              {source ? (
+                <img src={source.src} style={{ width: '100%', aspectRatio: ratio, objectFit: 'contain' }} />
+              ) : (
+                <Text style={{ color: colors.muted }}>{module[side].url ? '图片加载失败' : '暂无图片'}</Text>
+              )}
+            </div>
+          ))}
         </div>
       );
+    }
     case 'entity':
       return (
         <div style={column}>
