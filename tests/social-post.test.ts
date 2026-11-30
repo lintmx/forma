@@ -339,21 +339,25 @@ describe('social_post real Takumi output', () => {
       expect(matches).toBeGreaterThan(100);
     }
   });
-  it('retains natural image ratios in vertical and collage layouts, with no collage gaps', async () => {
+  it('stretches equal-width collage images to the tallest displayed image without gaps', async () => {
     mockImages();
     const vertical = await render({ media: media.slice(0, 2), mediaLayout: 'vertical' });
-    const collage = await render({ media: media.slice(0, 2), mediaLayout: 'collage' });
+    const collage = await render({ media: [media[1], media[0]], mediaLayout: 'collage' });
     expect(vertical.height).toBeGreaterThan(collage.height + 300);
     const png = PNG.sync.read(Buffer.from(collage.body));
-    const colors: string[] = [];
-    for (let x = 0; x < png.width; x++) {
-      const index = (80 * png.width + x) * 4;
-      if (nearColor(png.data, index, [220, 30, 40])) colors.push('red');
-      if (nearColor(png.data, index, [30, 170, 70])) colors.push('green');
-    }
-    expect(colors).toContain('red');
-    expect(colors).toContain('green');
-    expect(colors.length).toBeGreaterThan(250);
+    const center = png.width / 2;
+    const rows = Array.from({ length: png.height }, (_, y) => y);
+    const greenRows = rows.filter(y => nearColor(png.data, (y * png.width + center / 2) * 4, [30, 170, 70]));
+    const redRows = rows.filter(y => nearColor(png.data, (y * png.width + center * 1.5) * 4, [220, 30, 40]));
+    expect(greenRows).toEqual(redRows);
+    expect(redRows.length).toBeGreaterThan(0);
+    const middle = redRows[Math.floor(redRows.length / 2)]! * png.width;
+    expect(nearColor(png.data, (middle + center - 1) * 4, [30, 170, 70])).toBe(true);
+    expect(nearColor(png.data, (middle + center) * 4, [220, 30, 40])).toBe(true);
+    const redWidth = Array.from({ length: center }, (_, x) => x).filter(x =>
+      nearColor(png.data, (middle + center + x) * 4, [220, 30, 40]),
+    ).length;
+    expect(Math.abs(redRows.length - redWidth * 2)).toBeLessThanOrEqual(2);
   });
   it('preserves successful images, warns on failures and does not download an audio-only post', async () => {
     const get = mockImages();

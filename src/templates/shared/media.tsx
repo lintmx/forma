@@ -14,12 +14,12 @@ function MediaItem({
   item,
   source,
   style,
-  cropped = false,
+  fit = 'contain',
 }: {
   item: Media;
   source?: ImageAsset;
   style?: CSSProperties;
-  cropped?: boolean;
+  fit?: 'contain' | 'cover' | 'fill';
 }) {
   const audio = item.type === 'audio' && !item.previewUrl;
   return (
@@ -33,7 +33,7 @@ function MediaItem({
         overflow: 'hidden',
         backgroundColor: '#f6f7f8',
         ...style,
-        ...(!cropped && source ? { aspectRatio: imageRatio(source) } : {}),
+        ...(fit !== 'cover' && source ? { aspectRatio: imageRatio(source) } : {}),
       }}
     >
       {source ? (
@@ -46,17 +46,18 @@ function MediaItem({
             top: 0,
             width: '100%',
             height: '100%',
-            objectFit: cropped ? 'cover' : 'contain',
+            objectFit: fit,
           }}
         />
       ) : (
         <div
           style={{
             display: 'flex',
+            position: fit === 'fill' ? 'absolute' : undefined,
             alignItems: 'center',
             justifyContent: 'center',
             width: '100%',
-            height: cropped ? '100%' : 120,
+            height: fit === 'contain' ? 120 : '100%',
             color: colors.muted,
             ...typography.compact,
             ...(audio ? { backgroundImage: 'linear-gradient(135deg, #f6f7f8, #e5e7eb)' } : {}),
@@ -108,23 +109,19 @@ function MediaItem({
 export function MediaList({
   media,
   layout = 'vertical',
+  stretchCollage = false,
   assets,
   prefix,
 }: {
   media?: Media[];
   layout?: MediaLayout;
+  stretchCollage?: boolean;
   assets: TemplateContext['assets'];
   prefix: string;
 }) {
   if (!media?.length) return null;
-  const tile = (index: number, style: CSSProperties, cropped = false) => (
-    <MediaItem
-      key={index}
-      item={media[index]!}
-      source={assets[prefix + '-media-' + index]}
-      style={style}
-      cropped={cropped}
-    />
+  const tile = (index: number, style: CSSProperties, fit: 'contain' | 'cover' | 'fill' = 'contain') => (
+    <MediaItem key={index} item={media[index]!} source={assets[prefix + '-media-' + index]} style={style} fit={fit} />
   );
   const column: CSSProperties = { display: 'flex', flexDirection: 'column', width: '100%', gap: 2 };
   const flexible: CSSProperties = { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 };
@@ -132,24 +129,25 @@ export function MediaList({
   if (layout === 'vertical') {
     content = <div style={column}>{media.map((_, index) => tile(index, { width: '100%' }))}</div>;
   } else if (layout === 'collage') {
+    const stretch = stretchCollage && media.some((_, index) => assets[prefix + '-media-' + index]);
     content = (
-      <div style={{ display: 'flex', width: '100%', alignItems: 'flex-start' }}>
-        {media.map((_, index) => tile(index, flexible))}
+      <div style={{ display: 'flex', width: '100%', alignItems: stretch ? 'stretch' : 'flex-start' }}>
+        {media.map((_, index) => tile(index, flexible, stretch ? 'fill' : 'contain'))}
       </div>
     );
   } else if (media.length === 1) {
     content = tile(
       0,
       { width: '100%', aspectRatio: Math.min(2, Math.max(3 / 4, imageRatio(assets[prefix + '-media-0']))) },
-      true,
+      'cover',
     );
   } else if (media.length === 3) {
     content = (
       <div style={{ display: 'flex', width: '100%', aspectRatio: 2, gap: 2 }}>
-        {tile(0, { ...flexible, height: '100%' }, true)}
+        {tile(0, { ...flexible, height: '100%' }, 'cover')}
         <div style={{ ...column, ...flexible, height: '100%' }}>
-          {tile(1, flexible, true)}
-          {tile(2, flexible, true)}
+          {tile(1, flexible, 'cover')}
+          {tile(2, flexible, 'cover')}
         </div>
       </div>
     );
@@ -162,7 +160,7 @@ export function MediaList({
             {Array.from({ length: columns }, (_, col) => {
               const index = row * columns + col;
               return index < media.length ? (
-                tile(index, { ...flexible, aspectRatio: 1 }, true)
+                tile(index, { ...flexible, aspectRatio: 1 }, 'cover')
               ) : (
                 <div key={index} style={{ display: 'flex', ...flexible }} />
               );

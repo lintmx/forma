@@ -39,7 +39,7 @@ export const articleSchema = z
       .max(12)
       .optional()
       .describe('译文下方的图片列表；无译文时位于正文下方，最多 12 张'),
-    mediaLayout: mediaLayoutSchema.optional().describe('图片布局，省略为 vertical；与社交动态一致'),
+    mediaLayout: mediaLayoutSchema.optional().describe('图片布局，省略为 vertical'),
     source: z.string().max(160).optional().describe('底部来源名称'),
     url: z.string().max(2048).optional().describe('底部原文链接，按普通文本展示'),
   })

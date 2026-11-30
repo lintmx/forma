@@ -215,7 +215,7 @@ function PostBody({
           />
         </div>
       )}
-      <MediaList media={post.media} layout={layout} assets={assets} prefix={prefix} />
+      <MediaList media={post.media} layout={layout} assets={assets} prefix={prefix} stretchCollage />
     </div>
   );
 }
